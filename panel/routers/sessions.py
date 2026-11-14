@@ -3,7 +3,8 @@ import random
 import uuid
 
 import requests
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session, joinedload
 
 from cloud_init import build_machine_cloud_init
@@ -14,6 +15,13 @@ from schemas import PinRedeemIn, PinRedeemOut, ScenarioSessionOut
 router = APIRouter(tags=["sessions"])
 
 CONSTRUCTOR_BASE_URL = os.environ.get("CONSTRUCTOR_BASE_URL", "http://constructor:8000")
+GUACAMOLE_BASE_URL = os.environ.get("GUACAMOLE_BASE_URL", "http://guacamole:8080/guacamole")
+
+
+class GuacamoleTokenIn(BaseModel):
+    guacamole_base_url: str
+    username: str
+    password: str
 
 
 def _load_scenario_full(scenario_id: uuid.UUID, db: Session) -> models.Scenario:
@@ -138,6 +146,22 @@ def destroy_session(session_id: uuid.UUID, db: Session = Depends(get_db)):
         pass  # не блокируем удаление записи, если Constructor недоступен
     db.delete(obj)
     db.commit()
+
+
+@router.post("/guacamole-token", tags=["guacamole"])
+def get_guacamole_token(payload: GuacamoleTokenIn):
+    """Прокси для получения Guacamole authToken — обходит CORS, т.к. Panel
+    ходит в Guacamole сервер→сервер, а Front/PanelUI получают токен от Panel."""
+    try:
+        resp = requests.post(
+            f"{GUACAMOLE_BASE_URL}/api/tokens",
+            data={"username": payload.username, "password": payload.password},
+            timeout=10,
+        )
+        resp.raise_for_status()
+        return resp.json()
+    except requests.RequestException as exc:
+        raise HTTPException(502, f"Guacamole недоступен: {exc}")
 
 
 @router.post("/pin-redeem", response_model=PinRedeemOut, tags=["pin"])

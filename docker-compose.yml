@@ -34,6 +34,7 @@ services:
       DB_USER: gaikovert
       DB_PASSWORD: gaikovert
       CONSTRUCTOR_BASE_URL: http://constructor:8000
+      GUACAMOLE_BASE_URL: http://guacamole:8080/guacamole
     depends_on:
       db:
         condition: service_healthy
@@ -133,7 +134,18 @@ services:
     ports:
       - "8004:8000"
 
-  # front — пока не реализован (см. CLAUDE.md).
+  front:
+    build:
+      context: ./front
+      args:
+        HTTP_PROXY: "${HTTP_PROXY:-}"
+        HTTPS_PROXY: "${HTTPS_PROXY:-}"
+        NO_PROXY: "${NO_PROXY:-}"
+        PANEL_API_URL: "${PANEL_API_URL:-http://localhost:8001}"
+    depends_on:
+      - panel
+    ports:
+      - "8005:80"
 
 volumes:
   db_data:

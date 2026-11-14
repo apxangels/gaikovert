@@ -9,6 +9,8 @@ export default function ScenarioDetailPage() {
   const [sessions, setSessions] = useState<ScenarioSession[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [launching, setLaunching] = useState(false);
+  const [spectatorUrl, setSpectatorUrl] = useState<string | null>(null);
+  const [spectatorLoading, setSpectatorLoading] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -35,6 +37,27 @@ export default function ScenarioDetailPage() {
       setError(String(e));
     } finally {
       setLaunching(false);
+    }
+  }
+
+  async function openSpectator(session: ScenarioSession) {
+    if (!session.interviewer_username || !session.interviewer_password || !session.guacamole_base_url || !session.interviewer_connection_identifier) {
+      setError("Нет interviewer-кредов для наблюдения");
+      return;
+    }
+    setSpectatorLoading(true);
+    try {
+      const token = await api.getGuacamoleToken({
+        guacamole_base_url: session.guacamole_base_url,
+        username: session.interviewer_username,
+        password: session.interviewer_password,
+      });
+      const url = `${session.guacamole_base_url}/#/client/${session.interviewer_connection_identifier}?token=${token.authToken}`;
+      setSpectatorUrl(url);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setSpectatorLoading(false);
     }
   }
 
@@ -102,23 +125,41 @@ export default function ScenarioDetailPage() {
         </button>
         <ul className="sessions">
           {sessions.map((s) => (
-            <li key={s.id}>
-              {new Date(s.created_at).toLocaleString()} — <b>{s.status}</b>
-              {s.spectator_url ? (
-                <>
-                  {" "}
-                  <a href={s.spectator_url} target="_blank" rel="noreferrer">
-                    наблюдать
-                  </a>
-                </>
-              ) : (
-                <span className="muted"> — live-наблюдение ждёт подключения Constructor</span>
+            <li key={s.id} style={{ marginBottom: "0.75rem" }}>
+              <div>
+                {new Date(s.created_at).toLocaleString()} — <b>{s.status}</b>
+              </div>
+              {s.status === "ready" && s.candidate_pin && (
+                <div>
+                  PIN кандидата: <code style={{ fontSize: "1.2em", fontWeight: "bold" }}>{s.candidate_pin}</code>
+                </div>
+              )}
+              {s.status === "ready" && s.interviewer_connection_identifier && (
+                <div style={{ marginTop: "0.25rem" }}>
+                  <button className="btn" onClick={() => openSpectator(s)} disabled={spectatorLoading}>
+                    {spectatorLoading ? "Открываю…" : "Наблюдать"}
+                  </button>
+                </div>
+              )}
+              {s.status !== "ready" && (
+                <span className="muted"> — сессия не готова</span>
               )}
             </li>
           ))}
           {sessions.length === 0 && <li className="muted">Запусков пока не было.</li>}
         </ul>
       </section>
+
+      {spectatorUrl && (
+        <section style={{ marginTop: "1.5rem" }}>
+          <h2>Live-наблюдение</h2>
+          <iframe
+            src={spectatorUrl}
+            title="spectator"
+            style={{ width: "100%", height: "600px", border: "1px solid #ccc", borderRadius: "4px" }}
+          />
+        </section>
+      )}
     </div>
   );
 }

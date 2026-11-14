@@ -90,12 +90,31 @@ export interface ScenarioDetail {
   created_at: string;
 }
 
-// Заглушка, пока нет Constructor — status всегда "awaiting_constructor",
-// spectator_url всегда null. См. CLAUDE.md, Panel п.5/6.
 export interface ScenarioSession {
   id: string;
   scenario_id: string;
   status: string;
-  spectator_url: string | null;
+  guacamole_base_url: string | null;
+  candidate_pin: string | null;
+  candidate_username: string | null;
+  candidate_password: string | null;
+  candidate_connection_identifier: string | null;
+  interviewer_username: string | null;
+  interviewer_password: string | null;
+  interviewer_connection_identifier: string | null;
+  error_message: string | null;
   created_at: string;
+}
+
+export interface GuacamoleTokenIn {
+  guacamole_base_url: string;
+  username: string;
+  password: string;
+}
+
+export interface GuacamoleTokenOut {
+  authToken: string;
+  username: string;
+  dataSource?: string;
+  availableDataSources?: string[];
 }

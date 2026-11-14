@@ -1,4 +1,6 @@
 import type {
+  GuacamoleTokenIn,
+  GuacamoleTokenOut,
   MachineTemplate,
   MachineTemplateInput,
   Role,
@@ -50,9 +52,11 @@ export const api = {
     request<ScenarioDetail>("/scenarios", { method: "POST", body: JSON.stringify(payload) }),
   deleteScenario: (id: string) => request<void>(`/scenarios/${id}`, { method: "DELETE" }),
 
-  // Сессии (заглушка, ждёт Constructor)
+  // Сессии
   launchScenario: (scenarioId: string) =>
     request<ScenarioSession>(`/scenarios/${scenarioId}/sessions`, { method: "POST" }),
   listScenarioSessions: (scenarioId: string) =>
     request<ScenarioSession[]>(`/scenarios/${scenarioId}/sessions`),
+  getGuacamoleToken: (payload: GuacamoleTokenIn) =>
+    request<GuacamoleTokenOut>("/guacamole-token", { method: "POST", body: JSON.stringify(payload) }),
 };
