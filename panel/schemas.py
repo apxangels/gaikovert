@@ -107,7 +107,7 @@ class ScenarioDetailOut(BaseModel):
     created_at: datetime.datetime
 
 
-# ---- Сессии (заглушка, ждёт Constructor) -----------------------------------
+# ---- Сессии (Panel → Constructor → Guacamole, см. CLAUDE.md) ---------------
 
 class ScenarioSessionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -115,5 +115,27 @@ class ScenarioSessionOut(BaseModel):
     id: uuid.UUID
     scenario_id: uuid.UUID
     status: str
-    spectator_url: Optional[str] = None
+    guacamole_base_url: Optional[str] = None
+
+    candidate_pin: Optional[str] = None
+    candidate_username: Optional[str] = None
+    candidate_password: Optional[str] = None
+    candidate_connection_identifier: Optional[str] = None
+
+    interviewer_username: Optional[str] = None
+    interviewer_password: Optional[str] = None
+    interviewer_connection_identifier: Optional[str] = None
+
+    error_message: Optional[str] = None
     created_at: datetime.datetime
+
+
+class PinRedeemIn(BaseModel):
+    pin: str
+
+
+class PinRedeemOut(BaseModel):
+    guacamole_base_url: str
+    username: str
+    password: str
+    connection_identifier: str

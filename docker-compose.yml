@@ -33,9 +33,12 @@ services:
       DB_NAME: gaikovert
       DB_USER: gaikovert
       DB_PASSWORD: gaikovert
+      CONSTRUCTOR_BASE_URL: http://constructor:8000
     depends_on:
       db:
         condition: service_healthy
+      constructor:
+        condition: service_started
     networks:
       - backend
     ports:

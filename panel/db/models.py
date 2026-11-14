@@ -114,20 +114,27 @@ class ScenarioTargetService(Base):
 
 class ScenarioSession(Base):
     """
-    Заготовка под запуск сценария (Panel п.5) и live-наблюдение (Panel п.6).
-
-    ВАЖНО: реального создания VM здесь нет. Constructor и виртуализация
-    (libvirt/KVM) сознательно отложены — см. CLAUDE.md. Статус всегда
-    "awaiting_constructor", пока Constructor не будет подключён; поле
-    spectator_url всегда пустое.
+    Результат запуска сценария через Constructor (CLAUDE.md, "Panel → Constructor").
+    id этой записи = session_id, переданный в Constructor POST /sessions.
     """
 
     __tablename__ = "scenario_sessions"
 
     id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     scenario_id = Column(UUID(as_uuid=True), ForeignKey("scenarios.id"), nullable=False)
-    status = Column(String(30), nullable=False, server_default=text("'awaiting_constructor'"))
-    spectator_url = Column(String(500), nullable=True)
+    status = Column(String(30), nullable=False, server_default=text("'pending'"))
+    guacamole_base_url = Column(String(500), nullable=True)
+
+    candidate_pin = Column(String(20), unique=True, nullable=True)
+    candidate_username = Column(String(200), nullable=True)
+    candidate_password = Column(String(200), nullable=True)
+    candidate_connection_identifier = Column(String(100), nullable=True)
+
+    interviewer_username = Column(String(200), nullable=True)
+    interviewer_password = Column(String(200), nullable=True)
+    interviewer_connection_identifier = Column(String(100), nullable=True)
+
+    error_message = Column(Text, nullable=True)
     created_at = Column(DateTime, server_default=text("now()"))
 
     scenario = relationship("Scenario")
