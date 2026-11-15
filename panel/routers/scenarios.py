@@ -39,6 +39,11 @@ def _to_detail(scenario: models.Scenario) -> ScenarioDetailOut:
         arm_machine_template_id=scenario.arm_machine_template_id,
         arm_machine_template_name=scenario.arm_machine_template.name,
         arm_override=scenario.arm_override,
+        arm_host_ip=scenario.arm_host_ip,
+        arm_ssh_user=scenario.arm_ssh_user,
+        arm_ssh_key=scenario.arm_ssh_key,
+        arm_ssh_password=scenario.arm_ssh_password,
+        arm_vnc_port=scenario.arm_vnc_port,
         briefing_root_cause=scenario.briefing_root_cause,
         briefing_expected_steps=scenario.briefing_expected_steps or [],
         created_at=scenario.created_at,
@@ -50,6 +55,10 @@ def _to_detail(scenario: models.Scenario) -> ScenarioDetailOut:
                 "machine_template_name": tm.machine_template.name,
                 "machine_override": tm.machine_override,
                 "fault": tm.fault,
+                "host_ip": tm.host_ip,
+                "ssh_user": tm.ssh_user,
+                "ssh_key": tm.ssh_key,
+                "ssh_password": tm.ssh_password,
                 "services": [
                     {
                         "id": svc.id,
@@ -118,6 +127,11 @@ def create_scenario(payload: ScenarioIn, db: Session = Depends(get_db)):
         title=payload.title,
         arm_machine_template_id=payload.arm_machine_template_id,
         arm_override=payload.arm_override,
+        arm_host_ip=payload.arm_host_ip,
+        arm_ssh_user=payload.arm_ssh_user,
+        arm_ssh_key=payload.arm_ssh_key,
+        arm_ssh_password=payload.arm_ssh_password,
+        arm_vnc_port=payload.arm_vnc_port or 5900,
         briefing_root_cause=payload.briefing_root_cause,
         briefing_expected_steps=payload.briefing_expected_steps,
     )
@@ -129,6 +143,10 @@ def create_scenario(payload: ScenarioIn, db: Session = Depends(get_db)):
             machine_override=tm_in.machine_override,
             fault=tm_in.fault,
             position=position,
+            host_ip=tm_in.host_ip,
+            ssh_user=tm_in.ssh_user,
+            ssh_key=tm_in.ssh_key,
+            ssh_password=tm_in.ssh_password,
         )
         for svc_position, svc_in in enumerate(services_data):
             target_machine.services.append(
@@ -168,6 +186,11 @@ def update_scenario(scenario_id: uuid.UUID, payload: ScenarioIn, db: Session = D
     scenario.title = payload.title
     scenario.arm_machine_template_id = payload.arm_machine_template_id
     scenario.arm_override = payload.arm_override
+    scenario.arm_host_ip = payload.arm_host_ip
+    scenario.arm_ssh_user = payload.arm_ssh_user
+    scenario.arm_ssh_key = payload.arm_ssh_key
+    scenario.arm_ssh_password = payload.arm_ssh_password
+    scenario.arm_vnc_port = payload.arm_vnc_port or 5900
     scenario.briefing_root_cause = payload.briefing_root_cause
     scenario.briefing_expected_steps = payload.briefing_expected_steps
 
@@ -179,6 +202,10 @@ def update_scenario(scenario_id: uuid.UUID, payload: ScenarioIn, db: Session = D
             machine_override=tm_in.machine_override,
             fault=tm_in.fault,
             position=position,
+            host_ip=tm_in.host_ip,
+            ssh_user=tm_in.ssh_user,
+            ssh_key=tm_in.ssh_key,
+            ssh_password=tm_in.ssh_password,
         )
         for svc_position, svc_in in enumerate(services_data):
             target_machine.services.append(

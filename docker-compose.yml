@@ -116,7 +116,6 @@ services:
         HTTPS_PROXY: "${HTTPS_PROXY:-}"
         NO_PROXY: "${NO_PROXY:-}"
     environment:
-      VM_DRIVER: "${VM_DRIVER:-mock}"
       GUACAMOLE_BASE_URL: http://guacamole:8080/guacamole
       # Браузер (через Front) ходит не по docker-service-name — тот же приём,
       # что VITE_PANEL_API_URL для PanelUI.
@@ -124,9 +123,6 @@ services:
       GUACAMOLE_ADMIN_USER: guacadmin
       GUACAMOLE_ADMIN_PASSWORD: guacadmin
       GUACAMOLE_DATA_SOURCE: postgresql
-      # Куда "указывать" Guacamole-подключения в mock-режиме, т.к. реальных VM
-      # (libvirt/KVM) в этом окружении нет — см. constructor/README.md.
-      MOCK_VM_HOST: "${MOCK_VM_HOST:-guacd}"
     depends_on:
       - guacamole
     networks:

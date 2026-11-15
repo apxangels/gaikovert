@@ -10,7 +10,7 @@ export default function MachineLibraryPage() {
 
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>("target");
-  const [cloudInit, setCloudInit] = useState("#cloud-config\n");
+  const [provisionScript, setProvisionScript] = useState("#!/bin/bash\nset -euo pipefail\n");
 
   async function load() {
     try {
@@ -28,7 +28,7 @@ export default function MachineLibraryPage() {
     e.preventDefault();
     setError(null);
     try {
-      await api.createMachineTemplate({ name, role, cloud_init: cloudInit });
+      await api.createMachineTemplate({ name, role, provision_script: provisionScript });
       setName("");
       await load();
     } catch (err) {
@@ -59,7 +59,7 @@ export default function MachineLibraryPage() {
               .map((it) => (
                 <li key={it.id}>
                   <b>{it.name}</b>
-                  <pre>{it.cloud_init}</pre>
+                  <pre>{it.provision_script}</pre>
                   <button onClick={() => handleDelete(it.id)}>удалить</button>
                 </li>
               ))}
@@ -87,8 +87,8 @@ export default function MachineLibraryPage() {
           </select>
         </label>
         <label>
-          cloud-init
-          <textarea value={cloudInit} onChange={(e) => setCloudInit(e.target.value)} rows={6} />
+          Provision script
+          <textarea value={provisionScript} onChange={(e) => setProvisionScript(e.target.value)} rows={6} />
         </label>
         <button className="btn" type="submit">
           Создать

@@ -14,6 +14,10 @@ interface EditableTargetMachine {
   machineOverrideText: string;
   faultText: string;
   services: EditableService[];
+  hostIp: string;
+  sshUser: string;
+  sshKey: string;
+  sshPassword: string;
 }
 
 function emptyService(): EditableService {
@@ -21,7 +25,17 @@ function emptyService(): EditableService {
 }
 
 function emptyTargetMachine(): EditableTargetMachine {
-  return { name: "", machine_template_id: "", machineOverrideText: "", faultText: "", services: [] };
+  return {
+    name: "",
+    machine_template_id: "",
+    machineOverrideText: "",
+    faultText: "",
+    services: [],
+    hostIp: "",
+    sshUser: "root",
+    sshKey: "",
+    sshPassword: "",
+  };
 }
 
 function parseJsonOrNull(text: string, label: string): Record<string, unknown> | null {
@@ -44,8 +58,13 @@ export default function ScenarioCreatePage() {
   const [slug, setSlug] = useState("");
   const [title, setTitle] = useState("");
   const [armTemplateId, setArmTemplateId] = useState("");
+  const [armHostIp, setArmHostIp] = useState("");
+  const [armSshUser, setArmSshUser] = useState("");
+  const [armSshKey, setArmSshKey] = useState("");
+  const [armSshPassword, setArmSshPassword] = useState("");
+  const [armVncPort, setArmVncPort] = useState(5900);
   const [rootCause, setRootCause] = useState("");
-  const [expectedSteps, setExpectedSteps] = useState(""); // по строке на шаг
+  const [expectedSteps, setExpectedSteps] = useState("");
   const [targetMachines, setTargetMachines] = useState<EditableTargetMachine[]>([emptyTargetMachine()]);
 
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -105,6 +124,11 @@ export default function ScenarioCreatePage() {
         title,
         arm_machine_template_id: armTemplateId,
         arm_override: null,
+        arm_host_ip: armHostIp || null,
+        arm_ssh_user: armSshUser || null,
+        arm_ssh_key: armSshKey || null,
+        arm_ssh_password: armSshPassword || null,
+        arm_vnc_port: armVncPort,
         briefing_root_cause: rootCause || null,
         briefing_expected_steps: expectedSteps
           .split("\n")
@@ -119,6 +143,10 @@ export default function ScenarioCreatePage() {
             service_template_id: s.service_template_id,
             override: parseJsonOrNull(s.overrideText, "Service override"),
           })),
+          host_ip: tm.hostIp || null,
+          ssh_user: tm.sshUser || null,
+          ssh_key: tm.sshKey || null,
+          ssh_password: tm.sshPassword || null,
         })),
       };
 
@@ -146,6 +174,8 @@ export default function ScenarioCreatePage() {
         Название
         <input value={title} onChange={(e) => setTitle(e.target.value)} required />
       </label>
+
+      <h2>АРМ</h2>
       <label>
         АРМ-шаблон
         <select value={armTemplateId} onChange={(e) => setArmTemplateId(e.target.value)} required>
@@ -158,6 +188,37 @@ export default function ScenarioCreatePage() {
             </option>
           ))}
         </select>
+      </label>
+      <label>
+        IP-адрес АРМ
+        <input value={armHostIp} onChange={(e) => setArmHostIp(e.target.value)} placeholder="10.0.0.10" required />
+      </label>
+      <label>
+        SSH-пользователь
+        <input value={armSshUser} onChange={(e) => setArmSshUser(e.target.value)} placeholder="admin" required />
+      </label>
+      <label>
+        SSH-ключ (приватный)
+        <textarea
+          value={armSshKey}
+          onChange={(e) => setArmSshKey(e.target.value)}
+          placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+          rows={6}
+        />
+      </label>
+      <label>
+        SSH-пароль (если ключ не используется)
+        <input value={armSshPassword} onChange={(e) => setArmSshPassword(e.target.value)} type="password" />
+      </label>
+      <label>
+        VNC-порт
+        <input
+          type="number"
+          value={armVncPort}
+          onChange={(e) => setArmVncPort(Number(e.target.value))}
+          placeholder="5900"
+          required
+        />
       </label>
 
       <h2>Target-машины</h2>
@@ -196,6 +257,41 @@ export default function ScenarioCreatePage() {
                 </option>
               ))}
             </select>
+          </label>
+          <label>
+            IP-адрес
+            <input
+              value={tm.hostIp}
+              onChange={(e) => updateTargetMachine(tmIndex, { hostIp: e.target.value })}
+              placeholder="10.0.0.11"
+              required
+            />
+          </label>
+          <label>
+            SSH-пользователь
+            <input
+              value={tm.sshUser}
+              onChange={(e) => updateTargetMachine(tmIndex, { sshUser: e.target.value })}
+              placeholder="root"
+              required
+            />
+          </label>
+          <label>
+            SSH-ключ (приватный)
+            <textarea
+              value={tm.sshKey}
+              onChange={(e) => updateTargetMachine(tmIndex, { sshKey: e.target.value })}
+              placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+              rows={4}
+            />
+          </label>
+          <label>
+            SSH-пароль
+            <input
+              value={tm.sshPassword}
+              onChange={(e) => updateTargetMachine(tmIndex, { sshPassword: e.target.value })}
+              type="password"
+            />
           </label>
           <label>
             Machine override (JSON, опционально)

@@ -20,14 +20,14 @@ export interface MachineTemplate {
   id: string;
   name: string;
   role: Role;
-  cloud_init: string;
+  provision_script: string;
   created_at: string;
 }
 
 export interface MachineTemplateInput {
   name: string;
   role: Role;
-  cloud_init: string;
+  provision_script: string;
 }
 
 export interface ScenarioServiceInput {
@@ -48,6 +48,10 @@ export interface ScenarioTargetMachineInput {
   machine_override?: Record<string, unknown> | null;
   fault?: Record<string, unknown> | null;
   services: ScenarioServiceInput[];
+  host_ip?: string | null;
+  ssh_user?: string | null;
+  ssh_key?: string | null;
+  ssh_password?: string | null;
 }
 
 export interface ScenarioTargetMachineOut {
@@ -58,6 +62,10 @@ export interface ScenarioTargetMachineOut {
   machine_override: Record<string, unknown> | null;
   fault: Record<string, unknown> | null;
   services: ScenarioServiceOut[];
+  host_ip: string | null;
+  ssh_user: string | null;
+  ssh_key: string | null;
+  ssh_password: string | null;
 }
 
 export interface ScenarioInput {
@@ -65,6 +73,11 @@ export interface ScenarioInput {
   title: string;
   arm_machine_template_id: string;
   arm_override?: Record<string, unknown> | null;
+  arm_host_ip?: string | null;
+  arm_ssh_user?: string | null;
+  arm_ssh_key?: string | null;
+  arm_ssh_password?: string | null;
+  arm_vnc_port?: number;
   briefing_root_cause?: string | null;
   briefing_expected_steps: string[];
   target_machines: ScenarioTargetMachineInput[];
@@ -84,6 +97,11 @@ export interface ScenarioDetail {
   arm_machine_template_id: string;
   arm_machine_template_name: string;
   arm_override: Record<string, unknown> | null;
+  arm_host_ip: string | null;
+  arm_ssh_user: string | null;
+  arm_ssh_key: string | null;
+  arm_ssh_password: string | null;
+  arm_vnc_port: number;
   briefing_root_cause: string | null;
   briefing_expected_steps: string[];
   target_machines: ScenarioTargetMachineOut[];

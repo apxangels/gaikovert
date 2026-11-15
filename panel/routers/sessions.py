@@ -3,11 +3,11 @@ import random
 import uuid
 
 import requests
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, joinedload
 
-from cloud_init import build_machine_cloud_init
+from provision_script import build_provision_script
 from db import models
 from db.database import get_db
 from schemas import PinRedeemIn, PinRedeemOut, ScenarioSessionOut
@@ -57,13 +57,15 @@ def _generate_pin(db: Session) -> str:
     status_code=201,
 )
 def launch_scenario(scenario_id: uuid.UUID, db: Session = Depends(get_db)):
-    """Собирает cloud-init каждой машины и вызывает Constructor (CLAUDE.md,
-    "Panel → Constructor"). При успехе сохраняет candidate/interviewer креды
-    и генерирует PIN для кандидата."""
+    """Собирает provision script каждой машины и вызывает Constructor.
+    При успехе сохраняет candidate/interviewer креды и генерирует PIN."""
     scenario = _load_scenario_full(scenario_id, db)
 
-    arm_cloud_init = build_machine_cloud_init(
-        scenario.arm_machine_template.cloud_init, scenario.arm_override, services=[], fault=None
+    if not scenario.arm_host_ip or not scenario.arm_ssh_user:
+        raise HTTPException(400, "АРМ не настроен: нужны host_ip и ssh_user")
+
+    arm_script = build_provision_script(
+        scenario.arm_machine_template.provision_script, scenario.arm_override, services=[], fault=None
     )
 
     target_payloads = []
@@ -72,22 +74,41 @@ def launch_scenario(scenario_id: uuid.UUID, db: Session = Depends(get_db)):
             (svc.service_template.type, svc.service_template.base_config, svc.override)
             for svc in tm.services
         ]
-        cloud_init = build_machine_cloud_init(
-            tm.machine_template.cloud_init, tm.machine_override, services=services, fault=tm.fault
+        script = build_provision_script(
+            tm.machine_template.provision_script, tm.machine_override, services=services, fault=tm.fault
         )
+        if not tm.host_ip or not tm.ssh_user:
+            raise HTTPException(400, f"Target-машина {tm.name} не настроена: нужны host_ip и ssh_user")
         target_payloads.append(
-            {"role": "target", "name": tm.name, "cloud_init": cloud_init, "fault": tm.fault}
+            {
+                "role": "target",
+                "name": tm.name,
+                "host_ip": tm.host_ip,
+                "ssh_user": tm.ssh_user,
+                "ssh_key": tm.ssh_key,
+                "ssh_password": tm.ssh_password,
+                "provision_script": script,
+            }
         )
 
     session_id = uuid.uuid4()
     payload = {
         "session_id": str(session_id),
-        "arm_machine": {"role": "arm", "name": "arm", "cloud_init": arm_cloud_init},
+        "arm_machine": {
+            "role": "arm",
+            "name": "arm",
+            "host_ip": scenario.arm_host_ip,
+            "ssh_user": scenario.arm_ssh_user,
+            "ssh_key": scenario.arm_ssh_key,
+            "ssh_password": scenario.arm_ssh_password,
+            "provision_script": arm_script,
+            "vnc_port": scenario.arm_vnc_port,
+        },
         "target_machines": target_payloads,
     }
 
     try:
-        resp = requests.post(f"{CONSTRUCTOR_BASE_URL}/sessions", json=payload, timeout=60)
+        resp = requests.post(f"{CONSTRUCTOR_BASE_URL}/sessions", json=payload, timeout=300)
         resp.raise_for_status()
     except requests.RequestException as exc:
         raise HTTPException(502, f"Constructor недоступен или провижининг упал: {exc}")
@@ -143,7 +164,7 @@ def destroy_session(session_id: uuid.UUID, db: Session = Depends(get_db)):
     try:
         requests.delete(f"{CONSTRUCTOR_BASE_URL}/sessions/{session_id}", timeout=30)
     except requests.RequestException:
-        pass  # не блокируем удаление записи, если Constructor недоступен
+        pass
     db.delete(obj)
     db.commit()
 

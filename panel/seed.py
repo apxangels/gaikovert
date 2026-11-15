@@ -54,7 +54,7 @@ def main():
             name="arm-default",
             defaults={
                 "role": "arm",
-                "cloud_init": "#cloud-config\npackages: [firefox, xterm, git, curl]\n",
+                "provision_script": "# Ensure VNC is running\nsystemctl is-active tigervncserver@:0.service || systemctl start tigervncserver@:0.service\n",
             },
         )
         logger.info("machine_template arm-default %s", "created" if created else "exists")
@@ -65,7 +65,7 @@ def main():
             name="oraclelinux9-base",
             defaults={
                 "role": "target",
-                "cloud_init": "#cloud-config\npackages: [docker, nginx, firewalld]\n",
+                "provision_script": "# Base target packages already installed via image build\n",
             },
         )
         logger.info("machine_template oraclelinux9-base %s", "created" if created else "exists")
@@ -81,6 +81,11 @@ def main():
             slug="docker-firewalld-block",
             title="Недоступен сервис в контейнере",
             arm_machine_template_id=arm_tpl.id,
+            arm_host_ip="10.0.0.10",
+            arm_ssh_user="admin",
+            arm_ssh_key="",
+            arm_ssh_password="changeme",
+            arm_vnc_port=5900,
             briefing_root_cause="Порт 8080 закрыт в firewalld на app-server",
             briefing_expected_steps=[
                 "проверить доступность порта с АРМ",
@@ -92,6 +97,10 @@ def main():
         target_machine = models.ScenarioTargetMachine(
             name="app-server",
             machine_template_id=target_tpl.id,
+            host_ip="10.0.0.11",
+            ssh_user="root",
+            ssh_key="",
+            ssh_password="changeme",
             fault={"type": "firewalld-block-port", "params": {"port": 8080}},
             position=0,
         )

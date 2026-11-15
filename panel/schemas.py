@@ -25,7 +25,7 @@ class ServiceTemplateOut(ServiceTemplateIn):
 class MachineTemplateIn(BaseModel):
     name: str
     role: Literal["arm", "target"]
-    cloud_init: str
+    provision_script: str
 
 
 class MachineTemplateOut(MachineTemplateIn):
@@ -57,6 +57,10 @@ class ScenarioTargetMachineIn(BaseModel):
     machine_override: Optional[dict[str, Any]] = None
     fault: Optional[dict[str, Any]] = None
     services: list[ScenarioServiceIn] = []
+    host_ip: Optional[str] = None
+    ssh_user: Optional[str] = None
+    ssh_key: Optional[str] = None
+    ssh_password: Optional[str] = None
 
 
 class ScenarioTargetMachineOut(BaseModel):
@@ -69,6 +73,10 @@ class ScenarioTargetMachineOut(BaseModel):
     machine_override: Optional[dict[str, Any]] = None
     fault: Optional[dict[str, Any]] = None
     services: list[ScenarioServiceOut] = []
+    host_ip: Optional[str] = None
+    ssh_user: Optional[str] = None
+    ssh_key: Optional[str] = None
+    ssh_password: Optional[str] = None
 
 
 class ScenarioIn(BaseModel):
@@ -76,6 +84,11 @@ class ScenarioIn(BaseModel):
     title: str
     arm_machine_template_id: uuid.UUID
     arm_override: Optional[dict[str, Any]] = None
+    arm_host_ip: Optional[str] = None
+    arm_ssh_user: Optional[str] = None
+    arm_ssh_key: Optional[str] = None
+    arm_ssh_password: Optional[str] = None
+    arm_vnc_port: int = 5900
     briefing_root_cause: Optional[str] = None
     briefing_expected_steps: list[str] = []
     target_machines: list[ScenarioTargetMachineIn] = []
@@ -101,6 +114,11 @@ class ScenarioDetailOut(BaseModel):
     arm_machine_template_id: uuid.UUID
     arm_machine_template_name: str
     arm_override: Optional[dict[str, Any]] = None
+    arm_host_ip: Optional[str] = None
+    arm_ssh_user: Optional[str] = None
+    arm_ssh_key: Optional[str] = None
+    arm_ssh_password: Optional[str] = None
+    arm_vnc_port: int = 5900
     briefing_root_cause: Optional[str] = None
     briefing_expected_steps: list[str] = []
     target_machines: list[ScenarioTargetMachineOut] = []

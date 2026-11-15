@@ -29,7 +29,7 @@ class ServiceTemplate(Base):
 
 class MachineTemplate(Base):
     """
-    Библиотека machine-конфигураций (cloud-init), отдельно для роли "arm"
+    Библиотека machine-конфигураций (shell provision script), отдельно для роли "arm"
     (рабочий стол кандидата) и "target" (сломанная машина сценария).
     """
 
@@ -38,7 +38,7 @@ class MachineTemplate(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     name = Column(String(100), unique=True, nullable=False)
     role = Column(String(10), nullable=False)  # "arm" | "target"
-    cloud_init = Column(Text, nullable=False)
+    provision_script = Column(Text, nullable=False)
     created_at = Column(DateTime, server_default=text("now()"))
 
 
@@ -57,6 +57,13 @@ class Scenario(Base):
 
     arm_machine_template_id = Column(UUID(as_uuid=True), ForeignKey("machine_templates.id"), nullable=False)
     arm_override = Column(JSONB, nullable=True)
+
+    # SSH-доступ к АРМ (ручная подготовка, система только провижинит Guacamole/VNC)
+    arm_host_ip = Column(String(100), nullable=True)
+    arm_ssh_user = Column(String(100), nullable=True)
+    arm_ssh_key = Column(Text, nullable=True)
+    arm_ssh_password = Column(String(200), nullable=True)
+    arm_vnc_port = Column(Integer, nullable=False, server_default=text("5900"))
 
     # Бриф для интервьюера (CLAUDE.md, Panel п.6) — что должно произойти,
     # чтобы оценивать ход решения вживую.
@@ -86,6 +93,12 @@ class ScenarioTargetMachine(Base):
     machine_override = Column(JSONB, nullable=True)
     fault = Column(JSONB, nullable=True)  # {"type": "firewalld-block-port", "params": {...}}
     position = Column(Integer, nullable=False, default=0)
+
+    # SSH-доступ к target-машине (система провижинит сервисы и fault от root)
+    host_ip = Column(String(100), nullable=True)
+    ssh_user = Column(String(100), nullable=True)
+    ssh_key = Column(Text, nullable=True)
+    ssh_password = Column(String(200), nullable=True)
 
     scenario = relationship("Scenario", back_populates="target_machines")
     machine_template = relationship("MachineTemplate")

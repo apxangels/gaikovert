@@ -9,12 +9,12 @@ from commonlib.logging import setup_logging, get_logger
 setup_logging()
 logger = get_logger(__name__)
 
-from drivers.vm import get_driver, MachineHandle
+from drivers.vm import SSHDriver, MachineHandle
 from drivers.guacamole import GuacamoleClient
 
-app = FastAPI(title="gaikovert constructor", version="0.1")
+app = FastAPI(title="gaikovert constructor", version="0.2")
 
-_vm_driver = get_driver()
+_ssh = SSHDriver()
 _guac = GuacamoleClient(
     base_url=os.environ.get("GUACAMOLE_BASE_URL", "http://guacamole:8080/guacamole"),
     public_base_url=os.environ.get("GUACAMOLE_PUBLIC_URL"),
@@ -23,32 +23,24 @@ _guac = GuacamoleClient(
     data_source=os.environ.get("GUACAMOLE_DATA_SOURCE", "postgresql"),
 )
 
-# session_id -> ресурсы для teardown. In-memory, не переживает перезапуск
-# Constructor — осознанное ограничение MVP (см. CLAUDE.md, "Вне рамок MVP").
+# session_id -> ресурсы для teardown. In-memory, не переживает перезапуск Constructor.
 _sessions: dict[str, dict] = {}
-
-
-class ServiceSpec(BaseModel):
-    type: str
-    base_config: dict = {}
-    override: Optional[dict] = None
 
 
 class MachineSpec(BaseModel):
     """
-    cloud_init здесь — уже полностью готовый cloud-init (Panel собрал его из
-    machine-шаблона + override, и "влил" туда provision/fault/services как
-    package/write_files/runcmd). Constructor не ходит отдельно разворачивать
-    сервисы или применять fault — это часть cloud-init, которую он просто
-    передаёт VMDriver-у при создании машины.
+    SSH-доступ к уже существующей машине + provision script, который
+    Panel сгенерировал из шаблона + override + сервисы + fault.
     """
 
     role: Literal["arm", "target"]
     name: str
-    cloud_init: str
-    override: Optional[dict] = None
-    fault: Optional[dict] = None
-    services: list[ServiceSpec] = []
+    host_ip: str
+    ssh_user: str
+    ssh_key: Optional[str] = None
+    ssh_password: Optional[str] = None
+    provision_script: str
+    vnc_port: int = 5900
 
 
 class SessionCreateRequest(BaseModel):
@@ -92,30 +84,49 @@ def create_session(payload: SessionCreateRequest):
 
     created_machines: list[MachineHandle] = []
     machine_infos: list[MachineInfo] = []
+
     try:
-        arm_handle = _vm_driver.create_machine(
-            role="arm",
-            name=payload.arm_machine.name,
-            cloud_init=payload.arm_machine.cloud_init,
-            override=payload.arm_machine.override,
+        # ---- ARM ----
+        arm = payload.arm_machine
+        arm_handle = _ssh.provision(
+            role=arm.role,
+            name=arm.name,
+            host_ip=arm.host_ip,
+            ssh_user=arm.ssh_user,
+            ssh_key=arm.ssh_key,
+            ssh_password=arm.ssh_password,
+            provision_script=arm.provision_script,
+            vnc_port=arm.vnc_port,
         )
         created_machines.append(arm_handle)
-        machine_infos.append(MachineInfo(role="arm", name=payload.arm_machine.name, ip=arm_handle.ip))
+        machine_infos.append(MachineInfo(role="arm", name=arm.name, ip=arm.host_ip))
 
+        # ---- Targets ----
         for tm in payload.target_machines:
-            handle = _vm_driver.create_machine(
-                role="target", name=tm.name, cloud_init=tm.cloud_init, override=tm.override
+            handle = _ssh.provision(
+                role=tm.role,
+                name=tm.name,
+                host_ip=tm.host_ip,
+                ssh_user=tm.ssh_user,
+                ssh_key=tm.ssh_key,
+                ssh_password=tm.ssh_password,
+                provision_script=tm.provision_script,
             )
             created_machines.append(handle)
-            machine_infos.append(MachineInfo(role="target", name=tm.name, ip=handle.ip))
+            machine_infos.append(MachineInfo(role="target", name=tm.name, ip=tm.host_ip))
 
-        # Front подключается к машине-АРМ (см. CLAUDE.md, "Целевая платформа") —
-        # поэтому Guacamole-connection'ы смотрят именно на неё, не на target.
+        # ---- Guacamole connections (ARM only) ----
         candidate_conn_id = _guac.create_connection(
-            name=f"{session_id}-candidate", hostname=arm_handle.ip, port=5900, read_only=False
+            name=f"{session_id}-candidate",
+            hostname=arm_handle.ip,
+            port=arm_handle.vnc_port,
+            read_only=False,
         )
         interviewer_conn_id = _guac.create_connection(
-            name=f"{session_id}-interviewer", hostname=arm_handle.ip, port=5900, read_only=True
+            name=f"{session_id}-interviewer",
+            hostname=arm_handle.ip,
+            port=arm_handle.vnc_port,
+            read_only=True,
         )
 
         candidate_user = f"{session_id}-candidate"
@@ -123,9 +134,7 @@ def create_session(payload: SessionCreateRequest):
         candidate_password = _guac.create_scoped_user(candidate_user, candidate_conn_id)
         interviewer_password = _guac.create_scoped_user(interviewer_user, interviewer_conn_id)
     except Exception:
-        logger.exception("provisioning session %s failed, rolling back", session_id)
-        for handle in created_machines:
-            _vm_driver.destroy_machine(handle)
+        logger.exception("provisioning session %s failed", session_id)
         raise HTTPException(502, "provisioning failed")
 
     _sessions[session_id] = {
@@ -169,4 +178,4 @@ def destroy_session(session_id: str):
     for username in resources["users"]:
         _guac.delete_user(username)
     for handle in resources["machines"]:
-        _vm_driver.destroy_machine(handle)
+        _ssh.destroy_machine(handle)
