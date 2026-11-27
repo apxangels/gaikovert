@@ -5,7 +5,7 @@ from typing import Any, Literal, Optional
 from pydantic import BaseModel, ConfigDict
 
 
-# ---- Библиотека сервисов --------------------------------------------------
+# ---- Библиотека сервисов (устарело, оставлено для совместимости) ----------
 
 class ServiceTemplateIn(BaseModel):
     name: str
@@ -20,7 +20,7 @@ class ServiceTemplateOut(ServiceTemplateIn):
     created_at: datetime.datetime
 
 
-# ---- Библиотека machine-конфигураций (cloud-init) -------------------------
+# ---- Библиотека machine-конфигураций (устарело, оставлено для совместимости)
 
 class MachineTemplateIn(BaseModel):
     name: str
@@ -35,7 +35,55 @@ class MachineTemplateOut(MachineTemplateIn):
     created_at: datetime.datetime
 
 
-# ---- Сценарии ---------------------------------------------------------------
+# ---- Хосты (зарегистрированные машины) -----------------------------------
+
+class HostIn(BaseModel):
+    name: str
+    role: Literal["arm", "target"]
+    host_ip: str
+    ssh_user: str
+    ssh_key: Optional[str] = None
+    ssh_password: Optional[str] = None
+    vnc_port: int = 5900
+
+
+class HostOut(HostIn):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    created_at: datetime.datetime
+
+
+# ---- Библиотека скриптов --------------------------------------------------
+
+class ScriptIn(BaseModel):
+    name: str
+    role: Literal["arm", "target", "both"]
+    script: str
+
+
+class ScriptOut(ScriptIn):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    created_at: datetime.datetime
+
+
+class ScenarioScriptIn(BaseModel):
+    script_id: uuid.UUID
+    target_role: Literal["arm", "target"]
+
+
+class ScenarioScriptOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    script_id: uuid.UUID
+    script_name: str
+    target_role: str
+
+
+# ---- Сценарии (target-машины + сервисы устарели, оставлены для совместимости)
 
 class ScenarioServiceIn(BaseModel):
     service_template_id: uuid.UUID
@@ -54,13 +102,10 @@ class ScenarioServiceOut(BaseModel):
 class ScenarioTargetMachineIn(BaseModel):
     name: str
     machine_template_id: uuid.UUID
+    host_id: Optional[uuid.UUID] = None
     machine_override: Optional[dict[str, Any]] = None
     fault: Optional[dict[str, Any]] = None
     services: list[ScenarioServiceIn] = []
-    host_ip: Optional[str] = None
-    ssh_user: Optional[str] = None
-    ssh_key: Optional[str] = None
-    ssh_password: Optional[str] = None
 
 
 class ScenarioTargetMachineOut(BaseModel):
@@ -70,32 +115,29 @@ class ScenarioTargetMachineOut(BaseModel):
     name: str
     machine_template_id: uuid.UUID
     machine_template_name: str
+    host_id: Optional[uuid.UUID] = None
+    host_name: Optional[str] = None
+    host_ip: Optional[str] = None
+    ssh_user: Optional[str] = None
     machine_override: Optional[dict[str, Any]] = None
     fault: Optional[dict[str, Any]] = None
     services: list[ScenarioServiceOut] = []
-    host_ip: Optional[str] = None
-    ssh_user: Optional[str] = None
-    ssh_key: Optional[str] = None
-    ssh_password: Optional[str] = None
 
 
 class ScenarioIn(BaseModel):
     slug: str
     title: str
     arm_machine_template_id: uuid.UUID
+    arm_host_id: Optional[uuid.UUID] = None
     arm_override: Optional[dict[str, Any]] = None
-    arm_host_ip: Optional[str] = None
-    arm_ssh_user: Optional[str] = None
-    arm_ssh_key: Optional[str] = None
-    arm_ssh_password: Optional[str] = None
-    arm_vnc_port: int = 5900
     briefing_root_cause: Optional[str] = None
     briefing_expected_steps: list[str] = []
     target_machines: list[ScenarioTargetMachineIn] = []
+    scenario_scripts: list[ScenarioScriptIn] = []
 
 
 class ScenarioCardOut(BaseModel):
-    """Короткая карточка сценария для списка (CLAUDE.md, Panel п.1)."""
+    """Короткая карточка сценария для списка."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -113,19 +155,20 @@ class ScenarioDetailOut(BaseModel):
     title: str
     arm_machine_template_id: uuid.UUID
     arm_machine_template_name: str
-    arm_override: Optional[dict[str, Any]] = None
+    arm_host_id: Optional[uuid.UUID] = None
+    arm_host_name: Optional[str] = None
     arm_host_ip: Optional[str] = None
     arm_ssh_user: Optional[str] = None
-    arm_ssh_key: Optional[str] = None
-    arm_ssh_password: Optional[str] = None
     arm_vnc_port: int = 5900
+    arm_override: Optional[dict[str, Any]] = None
     briefing_root_cause: Optional[str] = None
     briefing_expected_steps: list[str] = []
     target_machines: list[ScenarioTargetMachineOut] = []
+    scenario_scripts: list[ScenarioScriptOut] = []
     created_at: datetime.datetime
 
 
-# ---- Сессии (Panel → Constructor → Guacamole, см. CLAUDE.md) ---------------
+# ---- Сессии ---------------------------------------------------------------
 
 class ScenarioSessionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)

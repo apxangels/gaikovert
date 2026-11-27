@@ -42,6 +42,22 @@ class MachineTemplate(Base):
     created_at = Column(DateTime, server_default=text("now()"))
 
 
+class Host(Base):
+    """Зарегистрированная машина (АРМ или target) — IP, SSH-креды, роль."""
+
+    __tablename__ = "hosts"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    name = Column(String(200), nullable=False)
+    role = Column(String(10), nullable=False)  # "arm" | "target"
+    host_ip = Column(String(100), nullable=False)
+    ssh_user = Column(String(100), nullable=False)
+    ssh_key = Column(Text, nullable=True)
+    ssh_password = Column(String(200), nullable=True)
+    vnc_port = Column(Integer, nullable=False, server_default=text("5900"))
+    created_at = Column(DateTime, server_default=text("now()"))
+
+
 class Scenario(Base):
     """
     Сценарий дебага — карточка, которую выбирают в Panel. Ссылается на шаблоны
@@ -57,13 +73,7 @@ class Scenario(Base):
 
     arm_machine_template_id = Column(UUID(as_uuid=True), ForeignKey("machine_templates.id"), nullable=False)
     arm_override = Column(JSONB, nullable=True)
-
-    # SSH-доступ к АРМ (ручная подготовка, система только провижинит Guacamole/VNC)
-    arm_host_ip = Column(String(100), nullable=True)
-    arm_ssh_user = Column(String(100), nullable=True)
-    arm_ssh_key = Column(Text, nullable=True)
-    arm_ssh_password = Column(String(200), nullable=True)
-    arm_vnc_port = Column(Integer, nullable=False, server_default=text("5900"))
+    arm_host_id = Column(UUID(as_uuid=True), ForeignKey("hosts.id"), nullable=True)
 
     # Бриф для интервьюера (CLAUDE.md, Panel п.6) — что должно произойти,
     # чтобы оценивать ход решения вживую.
@@ -73,11 +83,18 @@ class Scenario(Base):
     created_at = Column(DateTime, server_default=text("now()"))
 
     arm_machine_template = relationship("MachineTemplate")
+    arm_host = relationship("Host")
     target_machines = relationship(
         "ScenarioTargetMachine",
         back_populates="scenario",
         cascade="all, delete-orphan",
         order_by="ScenarioTargetMachine.position",
+    )
+    scenario_scripts = relationship(
+        "ScenarioScript",
+        back_populates="scenario",
+        cascade="all, delete-orphan",
+        order_by="ScenarioScript.position",
     )
 
 
@@ -90,18 +107,14 @@ class ScenarioTargetMachine(Base):
     scenario_id = Column(UUID(as_uuid=True), ForeignKey("scenarios.id"), nullable=False)
     name = Column(String(100), nullable=False)
     machine_template_id = Column(UUID(as_uuid=True), ForeignKey("machine_templates.id"), nullable=False)
+    host_id = Column(UUID(as_uuid=True), ForeignKey("hosts.id"), nullable=True)
     machine_override = Column(JSONB, nullable=True)
     fault = Column(JSONB, nullable=True)  # {"type": "firewalld-block-port", "params": {...}}
     position = Column(Integer, nullable=False, default=0)
 
-    # SSH-доступ к target-машине (система провижинит сервисы и fault от root)
-    host_ip = Column(String(100), nullable=True)
-    ssh_user = Column(String(100), nullable=True)
-    ssh_key = Column(Text, nullable=True)
-    ssh_password = Column(String(200), nullable=True)
-
     scenario = relationship("Scenario", back_populates="target_machines")
     machine_template = relationship("MachineTemplate")
+    host = relationship("Host")
     services = relationship(
         "ScenarioTargetService",
         back_populates="target_machine",
@@ -123,6 +136,33 @@ class ScenarioTargetService(Base):
 
     target_machine = relationship("ScenarioTargetMachine", back_populates="services")
     service_template = relationship("ServiceTemplate")
+
+
+class Script(Base):
+    """Библиотека bash-скриптов для провижининга хостов."""
+
+    __tablename__ = "scripts"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    name = Column(String(200), nullable=False)
+    role = Column(String(10), nullable=False)  # "arm" | "target" | "both"
+    script = Column(Text, nullable=False)
+    created_at = Column(DateTime, server_default=text("now()"))
+
+
+class ScenarioScript(Base):
+    """Скрипт из библиотеки, применяемый к сценарию на конкретной роли (arm/target)."""
+
+    __tablename__ = "scenario_scripts"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    scenario_id = Column(UUID(as_uuid=True), ForeignKey("scenarios.id"), nullable=False)
+    script_id = Column(UUID(as_uuid=True), ForeignKey("scripts.id"), nullable=False)
+    target_role = Column(String(10), nullable=False)  # "arm" | "target"
+    position = Column(Integer, nullable=False, default=0)
+
+    scenario = relationship("Scenario", back_populates="scenario_scripts")
+    script = relationship("Script")
 
 
 class ScenarioSession(Base):

@@ -1,6 +1,7 @@
 // Отражают Pydantic-схемы Panel (panel/schemas.py). id — UUID в виде строки.
 
 export type Role = "arm" | "target";
+export type ScriptRole = "arm" | "target" | "both";
 
 export interface ServiceTemplate {
   id: string;
@@ -30,6 +31,54 @@ export interface MachineTemplateInput {
   provision_script: string;
 }
 
+export interface Host {
+  id: string;
+  name: string;
+  role: Role;
+  host_ip: string;
+  ssh_user: string;
+  ssh_key: string | null;
+  ssh_password: string | null;
+  vnc_port: number;
+  created_at: string;
+}
+
+export interface HostInput {
+  name: string;
+  role: Role;
+  host_ip: string;
+  ssh_user: string;
+  ssh_key?: string | null;
+  ssh_password?: string | null;
+  vnc_port?: number;
+}
+
+export interface Script {
+  id: string;
+  name: string;
+  role: ScriptRole;
+  script: string;
+  created_at: string;
+}
+
+export interface ScriptInput {
+  name: string;
+  role: ScriptRole;
+  script: string;
+}
+
+export interface ScenarioScriptInput {
+  script_id: string;
+  target_role: Role;
+}
+
+export interface ScenarioScriptOut {
+  id: string;
+  script_id: string;
+  script_name: string;
+  target_role: string;
+}
+
 export interface ScenarioServiceInput {
   service_template_id: string;
   override?: Record<string, unknown> | null;
@@ -42,16 +91,13 @@ export interface ScenarioServiceOut {
   override: Record<string, unknown> | null;
 }
 
-export interface ScenarioTargetMachineInput {
+export interface ScenarioTargetMachineIn {
   name: string;
   machine_template_id: string;
+  host_id?: string | null;
   machine_override?: Record<string, unknown> | null;
   fault?: Record<string, unknown> | null;
   services: ScenarioServiceInput[];
-  host_ip?: string | null;
-  ssh_user?: string | null;
-  ssh_key?: string | null;
-  ssh_password?: string | null;
 }
 
 export interface ScenarioTargetMachineOut {
@@ -59,28 +105,25 @@ export interface ScenarioTargetMachineOut {
   name: string;
   machine_template_id: string;
   machine_template_name: string;
+  host_id: string | null;
+  host_name: string | null;
+  host_ip: string | null;
+  ssh_user: string | null;
   machine_override: Record<string, unknown> | null;
   fault: Record<string, unknown> | null;
   services: ScenarioServiceOut[];
-  host_ip: string | null;
-  ssh_user: string | null;
-  ssh_key: string | null;
-  ssh_password: string | null;
 }
 
 export interface ScenarioInput {
   slug: string;
   title: string;
   arm_machine_template_id: string;
+  arm_host_id?: string | null;
   arm_override?: Record<string, unknown> | null;
-  arm_host_ip?: string | null;
-  arm_ssh_user?: string | null;
-  arm_ssh_key?: string | null;
-  arm_ssh_password?: string | null;
-  arm_vnc_port?: number;
   briefing_root_cause?: string | null;
   briefing_expected_steps: string[];
-  target_machines: ScenarioTargetMachineInput[];
+  target_machines: ScenarioTargetMachineIn[];
+  scenario_scripts: ScenarioScriptInput[];
 }
 
 export interface ScenarioCard {
@@ -96,15 +139,16 @@ export interface ScenarioDetail {
   title: string;
   arm_machine_template_id: string;
   arm_machine_template_name: string;
-  arm_override: Record<string, unknown> | null;
+  arm_host_id: string | null;
+  arm_host_name: string | null;
   arm_host_ip: string | null;
   arm_ssh_user: string | null;
-  arm_ssh_key: string | null;
-  arm_ssh_password: string | null;
   arm_vnc_port: number;
+  arm_override: Record<string, unknown> | null;
   briefing_root_cause: string | null;
   briefing_expected_steps: string[];
   target_machines: ScenarioTargetMachineOut[];
+  scenario_scripts: ScenarioScriptOut[];
   created_at: string;
 }
 

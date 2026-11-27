@@ -1,0 +1,179 @@
+/* Сигнал · Строгий вариант. Подключайте один набор токенов на приложение. */
+/* base · Общая палитра, типографика и семантические роли. */
+:root {
+  color-scheme: light;
+  --font-display: "Manrope", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --color-white: #ffffff;
+  --color-fog: #f2f5f9;
+  --color-ink: #101a30;
+  --color-steel: #52617a;
+  --color-line: #cbd5e3;
+  --color-outline: #74839c;
+  --color-blue: #204384;
+  --color-blue-hover: #192f61;
+  --color-blue-soft: #e8eef8;
+  --color-blue-lit: #aec3ee;
+  --color-night: #080f25;
+  --color-gold: #d8b979;
+
+  --canvas: var(--color-fog);
+  --surface: var(--color-white);
+  --surface-muted: #f7f9fd;
+  --text: var(--color-ink);
+  --text-muted: var(--color-steel);
+  --border: var(--color-line);
+  --control-border: var(--color-outline);
+  --action-text: var(--color-blue);
+  --action-bg: var(--color-blue);
+  --action-hover: var(--color-blue-hover);
+  --action-soft: var(--color-blue-soft);
+  --on-action: var(--color-white);
+  --focus: var(--color-blue);
+  --accent-decor: var(--color-gold);
+
+  --hero-bg: var(--color-night);
+  --hero-text: var(--color-white);
+  --hero-muted: #bdc9e2;
+  --hero-highlight: var(--color-blue-lit);
+  --hero-line: #526890;
+  --hero-action: var(--hero-text);
+  --hero-action-hover: #dce6f8;
+  --hero-on-action: #111f49;
+  --hero-wash: var(--hero-bg);
+  --hero-panel: #111d34;
+  --hero-panel-hover: #1b2b49;
+
+  --status-info-text: #2345b4;
+  --status-info-bg: #e8eef8;
+  --status-success-text: #17634b;
+  --status-success-bg: #e6f6ef;
+  --status-warning-text: #78500f;
+  --status-warning-bg: #fff3db;
+  --status-danger-text: #a5223c;
+  --status-danger-bg: #ffebef;
+  --status-neutral-text: #465570;
+  --status-neutral-bg: #edf1f7;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+  --radius-pill: 999px;
+  --radius-badge: 2px;
+  --radius-avatar: 4px;
+  --icon-size: 18px;
+  --line-width: 1px;
+  --focus-width: 2px;
+  --focus-offset: 3px;
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --motion-fast: 160ms;
+}
+
+/* base · Тёмная схема по атрибуту на корне или контейнере. */
+[data-color-scheme="dark"] {
+  color-scheme: dark;
+  --canvas: #0d1425;
+  --surface: #151f34;
+  --surface-muted: #1b2841;
+  --text: #f3f6ff;
+  --text-muted: #b1bdd4;
+  --border: #34435e;
+  --control-border: #7585a1;
+  --action-text: #adc1ff;
+  --action-bg: #adc1ff;
+  --action-hover: #c5d3ff;
+  --action-soft: #26395f;
+  --on-action: #111f49;
+  --focus: #adc1ff;
+
+  --status-info-text: #bfd0ff;
+  --status-info-bg: #253960;
+  --status-success-text: #a2eacb;
+  --status-success-bg: #18392f;
+  --status-warning-text: #ffdc9c;
+  --status-warning-bg: #48371e;
+  --status-danger-text: #ffb8c5;
+  --status-danger-bg: #4a2737;
+  --status-neutral-text: #c5d0e3;
+  --status-neutral-bg: #2a3850;
+}
+
+/* theme-marketing · Применить data-theme="marketing" на корне или контейнере. */
+[data-theme="marketing"] {
+  --section-space: clamp(40px, 5.2vw, 72px);
+  --grid-gap: var(--space-4);
+  --card-padding: var(--space-6);
+  --control-padding: var(--space-5);
+  --control-height: 44px;
+  --row-height: 48px;
+  --radius-card: 6px;
+  --radius-feature: 8px;
+  --radius-control: 4px;
+  --size-display: clamp(30px, 4.6vw, 58px);
+  --line-display: 1.06;
+  --size-h2: clamp(26px, 3.2vw, 40px);
+  --line-h2: 1.12;
+  --size-h3: 22px;
+  --line-h3: 1.25;
+  --size-body: 15px;
+  --line-body: 1.55;
+  --size-label: 13px;
+  --line-label: 1.4;
+  --tracking-display: -0.045em;
+  --shadow-card: none;
+  --shadow-raised: none;
+}
+
+/* theme-app · Применить data-theme="app" на корне или контейнере. */
+[data-theme="app"] {
+  --section-space: var(--space-6);
+  --grid-gap: var(--space-2);
+  --card-padding: var(--space-3);
+  --control-padding: var(--space-3);
+  --control-height: 34px;
+  --row-height: 44px;
+  --radius-card: 4px;
+  --radius-feature: 6px;
+  --radius-control: 4px;
+  --size-display: 28px;
+  --line-display: 1.18;
+  --size-h2: 22px;
+  --line-h2: 1.25;
+  --size-h3: 16px;
+  --line-h3: 1.33;
+  --size-body: 14px;
+  --line-body: 1.45;
+  --size-label: 12px;
+  --line-label: 1.4;
+  --tracking-display: -0.035em;
+  --shadow-card: none;
+  --shadow-raised: none;
+}
+
+@media (max-width: 640px) {
+  [data-theme="marketing"] {
+    --grid-gap: var(--space-3);
+    --card-padding: var(--space-4);
+  }
+
+  [data-theme="app"] {
+    --control-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0ms; }
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
-import type { MachineTemplate, ScenarioInput, ServiceTemplate } from "../types";
+import type { Host, MachineTemplate, ScenarioInput, Script, ServiceTemplate } from "../types";
 
 interface EditableService {
   service_template_id: string;
@@ -11,13 +11,10 @@ interface EditableService {
 interface EditableTargetMachine {
   name: string;
   machine_template_id: string;
+  host_id: string;
   machineOverrideText: string;
   faultText: string;
   services: EditableService[];
-  hostIp: string;
-  sshUser: string;
-  sshKey: string;
-  sshPassword: string;
 }
 
 function emptyService(): EditableService {
@@ -25,17 +22,7 @@ function emptyService(): EditableService {
 }
 
 function emptyTargetMachine(): EditableTargetMachine {
-  return {
-    name: "",
-    machine_template_id: "",
-    machineOverrideText: "",
-    faultText: "",
-    services: [],
-    hostIp: "",
-    sshUser: "root",
-    sshKey: "",
-    sshPassword: "",
-  };
+  return { name: "", machine_template_id: "", host_id: "", machineOverrideText: "", faultText: "", services: [] };
 }
 
 function parseJsonOrNull(text: string, label: string): Record<string, unknown> | null {
@@ -53,30 +40,41 @@ export default function ScenarioCreatePage() {
   const [armTemplates, setArmTemplates] = useState<MachineTemplate[]>([]);
   const [targetTemplates, setTargetTemplates] = useState<MachineTemplate[]>([]);
   const [serviceTemplates, setServiceTemplates] = useState<ServiceTemplate[]>([]);
+  const [armHosts, setArmHosts] = useState<Host[]>([]);
+  const [targetHosts, setTargetHosts] = useState<Host[]>([]);
+  const [scripts, setScripts] = useState<Script[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [slug, setSlug] = useState("");
   const [title, setTitle] = useState("");
   const [armTemplateId, setArmTemplateId] = useState("");
-  const [armHostIp, setArmHostIp] = useState("");
-  const [armSshUser, setArmSshUser] = useState("");
-  const [armSshKey, setArmSshKey] = useState("");
-  const [armSshPassword, setArmSshPassword] = useState("");
-  const [armVncPort, setArmVncPort] = useState(5900);
+  const [armHostId, setArmHostId] = useState("");
   const [rootCause, setRootCause] = useState("");
   const [expectedSteps, setExpectedSteps] = useState("");
   const [targetMachines, setTargetMachines] = useState<EditableTargetMachine[]>([emptyTargetMachine()]);
+  const [selectedScripts, setSelectedScripts] = useState<Record<string, boolean>>({});
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    Promise.all([api.listMachineTemplates("arm"), api.listMachineTemplates("target"), api.listServiceTemplates()])
-      .then(([arm, target, services]) => {
+    Promise.all([
+      api.listMachineTemplates("arm"),
+      api.listMachineTemplates("target"),
+      api.listServiceTemplates(),
+      api.listHosts("arm"),
+      api.listHosts("target"),
+      api.listScripts(),
+    ])
+      .then(([arm, target, services, ahosts, thosts, scr]) => {
         setArmTemplates(arm);
         setTargetTemplates(target);
         setServiceTemplates(services);
+        setArmHosts(ahosts);
+        setTargetHosts(thosts);
+        setScripts(scr);
         if (arm.length > 0) setArmTemplateId(arm[0].id);
+        if (ahosts.length > 0) setArmHostId(ahosts[0].id);
       })
       .catch((e) => setLoadError(String(e)));
   }, []);
@@ -115,20 +113,28 @@ export default function ScenarioCreatePage() {
     );
   }
 
+  function toggleScript(scriptId: string) {
+    setSelectedScripts((prev) => ({ ...prev, [scriptId]: !prev[scriptId] }));
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setSubmitError(null);
     try {
+      const scenarioScripts = Object.entries(selectedScripts)
+        .filter(([_, checked]) => checked)
+        .map(([scriptId]) => {
+          const script = scripts.find((s) => s.id === scriptId);
+          const role = script?.role === "both" ? "target" : (script?.role ?? "target");
+          return { script_id: scriptId, target_role: role as "arm" | "target" };
+        });
+
       const payload: ScenarioInput = {
         slug,
         title,
         arm_machine_template_id: armTemplateId,
+        arm_host_id: armHostId || null,
         arm_override: null,
-        arm_host_ip: armHostIp || null,
-        arm_ssh_user: armSshUser || null,
-        arm_ssh_key: armSshKey || null,
-        arm_ssh_password: armSshPassword || null,
-        arm_vnc_port: armVncPort,
         briefing_root_cause: rootCause || null,
         briefing_expected_steps: expectedSteps
           .split("\n")
@@ -137,17 +143,15 @@ export default function ScenarioCreatePage() {
         target_machines: targetMachines.map((tm) => ({
           name: tm.name,
           machine_template_id: tm.machine_template_id,
+          host_id: tm.host_id || null,
           machine_override: parseJsonOrNull(tm.machineOverrideText, `Machine override (${tm.name || "?"})`),
           fault: parseJsonOrNull(tm.faultText, `Fault (${tm.name || "?"})`),
           services: tm.services.map((s) => ({
             service_template_id: s.service_template_id,
             override: parseJsonOrNull(s.overrideText, "Service override"),
           })),
-          host_ip: tm.hostIp || null,
-          ssh_user: tm.sshUser || null,
-          ssh_key: tm.sshKey || null,
-          ssh_password: tm.sshPassword || null,
         })),
+        scenario_scripts: scenarioScripts,
       };
 
       setSubmitting(true);
@@ -179,47 +183,43 @@ export default function ScenarioCreatePage() {
       <label>
         АРМ-шаблон
         <select value={armTemplateId} onChange={(e) => setArmTemplateId(e.target.value)} required>
-          <option value="" disabled>
-            — выбрать —
-          </option>
+          <option value="" disabled>— выбрать —</option>
           {armTemplates.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
+            <option key={t.id} value={t.id}>{t.name}</option>
           ))}
         </select>
       </label>
       <label>
-        IP-адрес АРМ
-        <input value={armHostIp} onChange={(e) => setArmHostIp(e.target.value)} placeholder="10.0.0.10" required />
+        АРМ-хост
+        <select value={armHostId} onChange={(e) => setArmHostId(e.target.value)} required>
+          <option value="" disabled>— выбрать —</option>
+          {armHosts.map((h) => (
+            <option key={h.id} value={h.id}>
+              {h.name} ({h.host_ip}:{h.vnc_port})
+            </option>
+          ))}
+        </select>
       </label>
-      <label>
-        SSH-пользователь
-        <input value={armSshUser} onChange={(e) => setArmSshUser(e.target.value)} placeholder="admin" required />
-      </label>
-      <label>
-        SSH-ключ (приватный)
-        <textarea
-          value={armSshKey}
-          onChange={(e) => setArmSshKey(e.target.value)}
-          placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
-          rows={6}
-        />
-      </label>
-      <label>
-        SSH-пароль (если ключ не используется)
-        <input value={armSshPassword} onChange={(e) => setArmSshPassword(e.target.value)} type="password" />
-      </label>
-      <label>
-        VNC-порт
-        <input
-          type="number"
-          value={armVncPort}
-          onChange={(e) => setArmVncPort(Number(e.target.value))}
-          placeholder="5900"
-          required
-        />
-      </label>
+      {armHosts.length === 0 && (
+        <p className="error">
+          Нет зарегистрированных АРМ-хостов. <a href="#/hosts">Добавьте хост</a>.
+        </p>
+      )}
+
+      <h2>Скрипты из библиотеки</h2>
+      <div className="scripts-checklist">
+        {scripts.map((s) => (
+          <label key={s.id} className="script-check">
+            <input
+              type="checkbox"
+              checked={!!selectedScripts[s.id]}
+              onChange={() => toggleScript(s.id)}
+            />
+            {s.name} <small>({s.role})</small>
+          </label>
+        ))}
+        {scripts.length === 0 && <p className="muted">Библиотека скриптов пуста. <a href="#/library/scripts">Добавьте скрипты</a>.</p>}
+      </div>
 
       <h2>Target-машины</h2>
       {targetMachines.map((tm, tmIndex) => (
@@ -227,19 +227,13 @@ export default function ScenarioCreatePage() {
           <legend>
             Машина {tmIndex + 1}{" "}
             {targetMachines.length > 1 && (
-              <button type="button" onClick={() => removeTargetMachine(tmIndex)}>
-                убрать
-              </button>
+              <button type="button" onClick={() => removeTargetMachine(tmIndex)}>убрать</button>
             )}
           </legend>
 
           <label>
             Имя
-            <input
-              value={tm.name}
-              onChange={(e) => updateTargetMachine(tmIndex, { name: e.target.value })}
-              required
-            />
+            <input value={tm.name} onChange={(e) => updateTargetMachine(tmIndex, { name: e.target.value })} required />
           </label>
           <label>
             Machine-шаблон (target)
@@ -248,51 +242,32 @@ export default function ScenarioCreatePage() {
               onChange={(e) => updateTargetMachine(tmIndex, { machine_template_id: e.target.value })}
               required
             >
-              <option value="" disabled>
-                — выбрать —
-              </option>
+              <option value="" disabled>— выбрать —</option>
               {targetTemplates.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
+                <option key={t.id} value={t.id}>{t.name}</option>
               ))}
             </select>
           </label>
           <label>
-            IP-адрес
-            <input
-              value={tm.hostIp}
-              onChange={(e) => updateTargetMachine(tmIndex, { hostIp: e.target.value })}
-              placeholder="10.0.0.11"
+            Target-хост
+            <select
+              value={tm.host_id}
+              onChange={(e) => updateTargetMachine(tmIndex, { host_id: e.target.value })}
               required
-            />
+            >
+              <option value="" disabled>— выбрать —</option>
+              {targetHosts.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name} ({h.host_ip})
+                </option>
+              ))}
+            </select>
           </label>
-          <label>
-            SSH-пользователь
-            <input
-              value={tm.sshUser}
-              onChange={(e) => updateTargetMachine(tmIndex, { sshUser: e.target.value })}
-              placeholder="root"
-              required
-            />
-          </label>
-          <label>
-            SSH-ключ (приватный)
-            <textarea
-              value={tm.sshKey}
-              onChange={(e) => updateTargetMachine(tmIndex, { sshKey: e.target.value })}
-              placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
-              rows={4}
-            />
-          </label>
-          <label>
-            SSH-пароль
-            <input
-              value={tm.sshPassword}
-              onChange={(e) => updateTargetMachine(tmIndex, { sshPassword: e.target.value })}
-              type="password"
-            />
-          </label>
+          {targetHosts.length === 0 && (
+            <p className="error">
+              Нет зарегистрированных target-хостов. <a href="#/hosts">Добавьте хост</a>.
+            </p>
+          )}
           <label>
             Machine override (JSON, опционально)
             <textarea
@@ -318,13 +293,9 @@ export default function ScenarioCreatePage() {
                 onChange={(e) => updateService(tmIndex, svcIndex, { service_template_id: e.target.value })}
                 required
               >
-                <option value="" disabled>
-                  — выбрать сервис —
-                </option>
+                <option value="" disabled>— выбрать сервис —</option>
                 {serviceTemplates.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
+                  <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
               </select>
               <textarea
@@ -332,19 +303,13 @@ export default function ScenarioCreatePage() {
                 onChange={(e) => updateService(tmIndex, svcIndex, { overrideText: e.target.value })}
                 placeholder="override JSON, опционально"
               />
-              <button type="button" onClick={() => removeService(tmIndex, svcIndex)}>
-                убрать сервис
-              </button>
+              <button type="button" onClick={() => removeService(tmIndex, svcIndex)}>убрать сервис</button>
             </div>
           ))}
-          <button type="button" onClick={() => addService(tmIndex)}>
-            + сервис
-          </button>
+          <button type="button" onClick={() => addService(tmIndex)}>+ сервис</button>
         </fieldset>
       ))}
-      <button type="button" onClick={addTargetMachine}>
-        + target-машина
-      </button>
+      <button type="button" onClick={addTargetMachine}>+ target-машина</button>
 
       <h2>Бриф для интервьюера</h2>
       <label>

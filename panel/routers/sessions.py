@@ -29,11 +29,16 @@ def _load_scenario_full(scenario_id: uuid.UUID, db: Session) -> models.Scenario:
         db.query(models.Scenario)
         .options(
             joinedload(models.Scenario.arm_machine_template),
+            joinedload(models.Scenario.arm_host),
             joinedload(models.Scenario.target_machines)
             .joinedload(models.ScenarioTargetMachine.machine_template),
             joinedload(models.Scenario.target_machines)
+            .joinedload(models.ScenarioTargetMachine.host),
+            joinedload(models.Scenario.target_machines)
             .joinedload(models.ScenarioTargetMachine.services)
             .joinedload(models.ScenarioTargetService.service_template),
+            joinedload(models.Scenario.scenario_scripts)
+            .joinedload(models.ScenarioScript.script),
         )
         .filter(models.Scenario.id == scenario_id)
         .first()
@@ -51,6 +56,15 @@ def _generate_pin(db: Session) -> str:
     raise HTTPException(500, "не удалось сгенерировать уникальный PIN")
 
 
+def _collect_scripts(scenario: models.Scenario, role: str) -> list[str]:
+    """Возвращает список provision-скриптов для роли (arm/target) из scenario_scripts."""
+    return [
+        ss.script.script
+        for ss in scenario.scenario_scripts
+        if ss.target_role == role or ss.script.role == "both"
+    ]
+
+
 @router.post(
     "/scenarios/{scenario_id}/sessions",
     response_model=ScenarioSessionOut,
@@ -61,11 +75,14 @@ def launch_scenario(scenario_id: uuid.UUID, db: Session = Depends(get_db)):
     При успехе сохраняет candidate/interviewer креды и генерирует PIN."""
     scenario = _load_scenario_full(scenario_id, db)
 
-    if not scenario.arm_host_ip or not scenario.arm_ssh_user:
-        raise HTTPException(400, "АРМ не настроен: нужны host_ip и ssh_user")
+    arm_host = scenario.arm_host
+    if not arm_host:
+        raise HTTPException(400, "АРМ не выбран: укажите хост в сценарии")
 
+    arm_base = scenario.arm_machine_template.provision_script if scenario.arm_machine_template else ""
+    arm_scripts = _collect_scripts(scenario, "arm")
     arm_script = build_provision_script(
-        scenario.arm_machine_template.provision_script, scenario.arm_override, services=[], fault=None
+        arm_base, scenario.arm_override, services=[], fault=None, extra_scripts=arm_scripts
     )
 
     target_payloads = []
@@ -74,19 +91,21 @@ def launch_scenario(scenario_id: uuid.UUID, db: Session = Depends(get_db)):
             (svc.service_template.type, svc.service_template.base_config, svc.override)
             for svc in tm.services
         ]
+        target_base = tm.machine_template.provision_script if tm.machine_template else ""
+        target_scripts = _collect_scripts(scenario, "target")
         script = build_provision_script(
-            tm.machine_template.provision_script, tm.machine_override, services=services, fault=tm.fault
+            target_base, tm.machine_override, services=services, fault=tm.fault, extra_scripts=target_scripts
         )
-        if not tm.host_ip or not tm.ssh_user:
-            raise HTTPException(400, f"Target-машина {tm.name} не настроена: нужны host_ip и ssh_user")
+        if not tm.host:
+            raise HTTPException(400, f"Target-машина {tm.name} не выбрана: укажите хост")
         target_payloads.append(
             {
                 "role": "target",
                 "name": tm.name,
-                "host_ip": tm.host_ip,
-                "ssh_user": tm.ssh_user,
-                "ssh_key": tm.ssh_key,
-                "ssh_password": tm.ssh_password,
+                "host_ip": tm.host.host_ip,
+                "ssh_user": tm.host.ssh_user,
+                "ssh_key": tm.host.ssh_key,
+                "ssh_password": tm.host.ssh_password,
                 "provision_script": script,
             }
         )
@@ -97,12 +116,12 @@ def launch_scenario(scenario_id: uuid.UUID, db: Session = Depends(get_db)):
         "arm_machine": {
             "role": "arm",
             "name": "arm",
-            "host_ip": scenario.arm_host_ip,
-            "ssh_user": scenario.arm_ssh_user,
-            "ssh_key": scenario.arm_ssh_key,
-            "ssh_password": scenario.arm_ssh_password,
+            "host_ip": arm_host.host_ip,
+            "ssh_user": arm_host.ssh_user,
+            "ssh_key": arm_host.ssh_key,
+            "ssh_password": arm_host.ssh_password,
             "provision_script": arm_script,
-            "vnc_port": scenario.arm_vnc_port,
+            "vnc_port": arm_host.vnc_port,
         },
         "target_machines": target_payloads,
     }

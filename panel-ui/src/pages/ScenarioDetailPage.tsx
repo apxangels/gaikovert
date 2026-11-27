@@ -74,8 +74,23 @@ export default function ScenarioDetailPage() {
       <section>
         <h2>АРМ</h2>
         <p>Шаблон: {scenario.arm_machine_template_name}</p>
-        <p>IP: <code>{scenario.arm_host_ip}</code> · SSH: <code>{scenario.arm_ssh_user}</code> · VNC-порт: <code>{scenario.arm_vnc_port}</code></p>
+        <p>Хост: {scenario.arm_host_name ?? <span className="muted">не выбран</span>} · IP: <code>{scenario.arm_host_ip}</code> · SSH: <code>{scenario.arm_ssh_user}</code> · VNC-порт: <code>{scenario.arm_vnc_port}</code></p>
         {scenario.arm_override && <pre>{JSON.stringify(scenario.arm_override, null, 2)}</pre>}
+      </section>
+
+      <section>
+        <h2>Скрипты сценария</h2>
+        {scenario.scenario_scripts.length > 0 ? (
+          <ul>
+            {scenario.scenario_scripts.map((ss) => (
+              <li key={ss.id}>
+                {ss.script_name} <span className="muted">({ss.target_role})</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">Нет выбранных скриптов.</p>
+        )}
       </section>
 
       <section>
@@ -85,7 +100,7 @@ export default function ScenarioDetailPage() {
             <h3>
               {tm.name} <span className="muted">({tm.machine_template_name})</span>
             </h3>
-            <p>IP: <code>{tm.host_ip}</code> · SSH: <code>{tm.ssh_user}</code></p>
+            <p>Хост: {tm.host_name ?? <span className="muted">не выбран</span>} · IP: <code>{tm.host_ip}</code> · SSH: <code>{tm.ssh_user}</code></p>
             {tm.fault && (
               <p>
                 Fault: <code>{JSON.stringify(tm.fault)}</code>

@@ -1,12 +1,18 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="app" data-color-scheme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>gaikovert · Panel</title>
+    <link rel="stylesheet" href="/design-system/signal-fonts.css">
+    <link rel="stylesheet" href="/design-system/signal-strict-tokens.css">
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Runtime config: Panel API живёт на том же хосте, что и PanelUI, но на порту 8001.
+      window.PANEL_API_URL = window.location.protocol + "//" + window.location.hostname + ":8001";
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

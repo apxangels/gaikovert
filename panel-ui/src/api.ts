@@ -1,6 +1,8 @@
 import type {
   GuacamoleTokenIn,
   GuacamoleTokenOut,
+  Host,
+  HostInput,
   MachineTemplate,
   MachineTemplateInput,
   Role,
@@ -8,13 +10,15 @@ import type {
   ScenarioDetail,
   ScenarioInput,
   ScenarioSession,
+  Script,
+  ScriptInput,
   ServiceTemplate,
   ServiceTemplateInput,
 } from "./types";
 
 // В браузере недоступен docker-network — URL должен быть тем, по которому
 // Panel видна с хоста (см. .env.example / VITE_PANEL_API_URL).
-const BASE_URL = import.meta.env.VITE_PANEL_API_URL ?? "http://localhost:8001";
+const BASE_URL = (window as any).PANEL_API_URL ?? "http://localhost:8001";
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
@@ -44,6 +48,19 @@ export const api = {
   createMachineTemplate: (payload: MachineTemplateInput) =>
     request<MachineTemplate>("/machine-templates", { method: "POST", body: JSON.stringify(payload) }),
   deleteMachineTemplate: (id: string) => request<void>(`/machine-templates/${id}`, { method: "DELETE" }),
+
+  // Библиотека скриптов
+  listScripts: (role?: Role | "both") =>
+    request<Script[]>(`/scripts${role ? `?role=${role}` : ""}`),
+  createScript: (payload: ScriptInput) =>
+    request<Script>("/scripts", { method: "POST", body: JSON.stringify(payload) }),
+  deleteScript: (id: string) => request<void>(`/scripts/${id}`, { method: "DELETE" }),
+
+  // Хосты
+  listHosts: (role?: Role) => request<Host[]>(`/hosts${role ? `?role=${role}` : ""}`),
+  createHost: (payload: HostInput) =>
+    request<Host>("/hosts", { method: "POST", body: JSON.stringify(payload) }),
+  deleteHost: (id: string) => request<void>(`/hosts/${id}`, { method: "DELETE" }),
 
   // Сценарии
   listScenarios: () => request<ScenarioCard[]>("/scenarios"),

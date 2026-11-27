@@ -6,26 +6,25 @@
 
 ## Компоненты
 
-- **Panel** — backend API: библиотека шаблонов (сервисы, machine-конфигурации),
-  сценарии, сессии.
+- **Panel** — backend API: библиотека скриптов, хосты, сценарии, сессии.
 - **PanelUI** — SPA для интервьюера/админа, ходит в Panel API.
 - **DB** — Postgres, схему создают init-скрипты в `db/init/`.
-- **Front** — удалённый рабочий стол кандидата (Apache Guacamole) — не реализован.
-- **Constructor** — создание VM под сценарий (libvirt/KVM) — не реализован.
+- **Front** — удалённый рабочий стол кандидата (Apache Guacamole + PIN-код).
+- **Constructor** — выполнение provision-скриптов по SSH на зарегистрированных хостах.
 
 Подробности и архитектура — в [CLAUDE.md](CLAUDE.md).
 
 ## Запуск
 
-```
-docker compose up --build db panel panel-ui
-docker compose exec panel python seed.py   # демо-сценарий
+```bash
+docker compose up --build db panel panel-ui constructor guacamole guacd guacamole-db front
 ```
 
 - Panel API: http://localhost:8001/docs
 - PanelUI: http://localhost:8002
+- Front (PIN-вход): http://localhost:8005
 
 ## Статус
 
-MVP: виртуализация и запуск сценариев — заглушка (ждёт Constructor), оценка —
-вживую интервьюером.
+MVP: SSH-провижининг на зарегистрированных хостах, Guacamole-доступ через PIN,
+библиотека скриптов, управление хостами и сценариями через PanelUI.

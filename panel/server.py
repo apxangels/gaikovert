@@ -5,7 +5,7 @@ from commonlib.logging import setup_logging, get_logger
 setup_logging()
 logger = get_logger(__name__)
 
-from routers import service_templates, machine_templates, scenarios, sessions
+from routers import service_templates, machine_templates, hosts, scenarios, sessions, scripts
 
 tags_metadata = [
     {
@@ -17,12 +17,16 @@ tags_metadata = [
         "description": "Библиотека cloud-init конфигураций машин, роли arm/target.",
     },
     {
+        "name": "hosts",
+        "description": "Зарегистрированные машины (АРМ и target) с SSH-доступом.",
+    },
+    {
         "name": "scenarios",
         "description": "Сценарии дебага: карточки, создание на основе шаблонов с переопределениями.",
     },
     {
         "name": "sessions",
-        "description": "Запуск сценария и live-наблюдение — заглушка, ждёт Constructor/виртуализацию.",
+        "description": "Запуск сценария и live-наблюдение.",
     },
 ]
 
@@ -52,5 +56,7 @@ def health():
 
 app.include_router(service_templates.router)
 app.include_router(machine_templates.router)
+app.include_router(hosts.router)
+app.include_router(scripts.router)
 app.include_router(scenarios.router)
 app.include_router(sessions.router)

@@ -50,6 +50,7 @@ def build_provision_script(
     override: Optional[dict[str, Any]],
     services: list[ServiceSpec],
     fault: Optional[dict[str, Any]],
+    extra_scripts: list[str] | None = None,
 ) -> str:
     lines = ["#!/bin/bash", "set -euo pipefail", ""]
 
@@ -58,6 +59,13 @@ def build_provision_script(
         lines.append("# ---- base script ----")
         lines.append(base_script.strip())
         lines.append("")
+
+    # Extra scripts from scenario_scripts library
+    for script in extra_scripts or []:
+        if script:
+            lines.append("# ---- scenario script ----")
+            lines.append(script.strip())
+            lines.append("")
 
     # Override as inline commands
     if override:
